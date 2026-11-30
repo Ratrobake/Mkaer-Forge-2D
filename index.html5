@@ -1,0 +1,396 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Mkaer Forge 2D</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#11131a;color:#eee;font-family:Arial,sans-serif;overflow:hidden}
+button,input,select{font:inherit}
+button{background:#292e3b;color:white;border:1px solid #41495a;padding:10px;border-radius:8px;cursor:pointer}
+button:active{background:#46516a}
+button.primary{background:#5865df;border-color:#5865df}
+button.danger{background:#a63745}
+header{height:54px;background:#191d27;border-bottom:1px solid #303747;display:flex;align-items:center;justify-content:space-between;padding:0 12px;gap:8px}
+header strong{font-size:15px}
+header div{display:flex;gap:6px}
+#app{height:calc(100dvh - 54px);display:grid;grid-template-columns:175px 1fr 210px}
+.panel{background:#191d27;padding:10px;overflow:auto;border-right:1px solid #303747}
+.panel:last-child{border-right:0;border-left:1px solid #303747}
+h3{font-size:13px;color:#aab4ca;margin:7px 0 10px}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.tools button{font-size:12px;min-height:42px}
+#workspace{min-width:0;min-height:0;display:flex;flex-direction:column}
+#toolbar{height:43px;display:flex;align-items:center;gap:7px;padding:5px 8px;background:#202531;overflow-x:auto}
+#toolbar button{white-space:nowrap;padding:7px 11px;font-size:12px}
+#stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:10px;background-color:#10131b;background-image:radial-gradient(#303746 1px,transparent 1px);background-size:18px 18px;overflow:hidden}
+canvas{display:block;max-width:100%;max-height:100%;width:auto;height:auto;aspect-ratio:16/9;background:#8ac7ef;touch-action:none;border:1px solid #68758b}
+.field{margin:10px 0}
+.field label{display:block;font-size:12px;color:#aab4ca;margin-bottom:5px}
+.field input,.field select{width:100%;background:#10141d;border:1px solid #3b4354;color:white;padding:8px;border-radius:6px;min-width:0}
+#objects{display:flex;flex-direction:column;gap:5px}
+.obj{padding:9px;background:#252b38;border-radius:6px;font-size:12px;cursor:pointer;display:flex;justify-content:space-between}
+.obj.selected{outline:2px solid #7182ff}
+#playOverlay{position:fixed;inset:0;background:#080b10;z-index:10;display:none;flex-direction:column}
+#playTop{height:48px;display:flex;justify-content:space-between;align-items:center;padding:0 12px;background:#191d27}
+#gameArea{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:8px}
+#gameCanvas{max-width:100%;max-height:100%;width:auto;height:auto;aspect-ratio:16/9;touch-action:none}
+#touchControls{height:100px;display:flex;justify-content:space-between;align-items:center;padding:10px 24px}
+#touchControls button{width:65px;height:58px;font-size:22px;touch-action:none}
+#touchControls .right{display:flex;gap:12px}
+#projects{position:fixed;inset:0;background:#0b0e14ed;z-index:20;display:none;align-items:center;justify-content:center;padding:14px}
+.modal{background:#1b202b;border:1px solid #3c4558;border-radius:12px;padding:16px;width:min(440px,100%);max-height:85dvh;overflow:auto}
+.project{display:flex;gap:8px;align-items:center;padding:10px;background:#282e3b;margin:6px 0;border-radius:7px;font-size:13px}
+.project span{flex:1;overflow:hidden;text-overflow:ellipsis}
+.small{font-size:11px;color:#9da9bf}
+@media(max-width:700px){
+ #app{grid-template-columns:105px minmax(0,1fr)}
+ #app .panel:last-child{display:none}
+ .panel{padding:6px}
+ .tools{grid-template-columns:1fr}
+ .tools button{padding:8px 3px;font-size:11px}
+ header strong{font-size:12px}
+ header button{padding:7px;font-size:11px}
+}
+@media(max-width:420px){
+ #app{grid-template-columns:82px minmax(0,1fr)}
+ .panel{padding:4px}
+ .tools button{font-size:10px}
+ #toolbar{height:39px}
+}
+</style>
+</head>
+<body>
+<header>
+<strong>⚒ MKAER FORGE 2D</strong>
+<div>
+<button onclick="openProjects()">Proyectos</button>
+<button class="primary" onclick="playGame()">▶ PLAY</button>
+</div>
+</header>
+
+<div id="app">
+<aside class="panel">
+<h3>CREAR OBJETOS</h3>
+<div class="tools">
+<button onclick="addObject('player')">🧍 Jugador</button>
+<button onclick="addObject('platform')">🟫 Plataforma</button>
+<button onclick="addObject('coin')">🟡 Moneda</button>
+<button onclick="addObject('enemy')">👾 Enemigo</button>
+<button onclick="addObject('goal')">🚩 Meta</button>
+<button onclick="addObject('block')">🟦 Bloque</button>
+<button onclick="addObject('text')">🔤 Texto</button>
+</div>
+<hr style="border-color:#303747;margin:14px 0">
+<h3>ESCENA</h3>
+<button style="width:100%" onclick="newScene()">＋ Nueva escena</button>
+<div class="field">
+<label>Escena actual</label>
+<select id="sceneSelect" onchange="changeScene(this.value)"></select>
+</div>
+</aside>
+
+<main id="workspace">
+<div id="toolbar">
+<button onclick="saveProject()">💾 Guardar</button>
+<button onclick="undo()">↶ Deshacer</button>
+<button onclick="deleteSelected()">Eliminar</button>
+<button onclick="exportProject()">Exportar JSON</button>
+<button onclick="document.getElementById('importFile').click()">Importar JSON</button>
+<input id="importFile" type="file" accept=".json" hidden onchange="importProject(event)">
+</div>
+<div id="stage"><canvas id="editor" width="960" height="540"></canvas></div>
+</main>
+
+<aside class="panel">
+<h3>JERARQUÍA</h3>
+<div id="objects"></div>
+<hr style="border-color:#303747;margin:14px 0">
+<h3>PROPIEDADES</h3>
+<div id="inspector"><p class="small">Selecciona un objeto.</p></div>
+</aside>
+</div>
+
+<div id="playOverlay">
+<div id="playTop">
+<strong id="gameTitle">Mkaer Forge 2D</strong>
+<div><span id="score" style="margin-right:12px">Monedas: 0</span><button onclick="stopGame()">✕ Salir</button></div>
+</div>
+<div id="gameArea"><canvas id="gameCanvas" width="960" height="540"></canvas></div>
+<div id="touchControls">
+<div class="right">
+<button id="leftBtn">◀</button>
+<button id="rightBtn">▶</button>
+</div>
+<button id="jumpBtn">⬆</button>
+</div>
+</div>
+
+<div id="projects">
+<div class="modal">
+<h3>GESTOR DE PROYECTOS</h3>
+<div class="field"><label>Nombre del proyecto</label><input id="newName" placeholder="Mi juego"></div>
+<button class="primary" style="width:100%" onclick="createProject()">＋ Crear proyecto</button>
+<hr style="border-color:#303747;margin:14px 0">
+<div id="projectList"></div>
+<div style="display:flex;gap:7px;margin-top:12px">
+<button class="danger" style="flex:1" onclick="deleteProjects()">Eliminar seleccionados</button>
+<button style="flex:1" onclick="closeProjects()">Cerrar</button>
+</div>
+</div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const editor=$('editor'),ctx=editor.getContext('2d');
+const gameCanvas=$('gameCanvas'),gctx=gameCanvas.getContext('2d');
+const W=960,H=540;
+let project={name:'Mi primer juego',scenes:[{name:'Escena 1',objects:[]}],current:0};
+let selected=null,history=[],drag=null,playing=false,gameObjects=[],keys={},score=0,gameLoop=null;
+let player={x:60,y:400,vx:0,vy:0,onGround:false};
+let touch={left:false,right:false,jump:false};
+const colors={player:'#36d5a0',platform:'#805b3c',coin:'#ffd447',enemy:'#e64d68',goal:'#50d879',block:'#4e85ed',text:'#ffffff'};
+function scene(){return project.scenes[project.current]}
+function uid(){return Math.random().toString(36).slice(2,10)}
+function saveHistory(){history.push(JSON.stringify(project));if(history.length>30)history.shift()}
+function undo(){if(!history.length)return;project=JSON.parse(history.pop());selected=null;renderAll()}
+function addObject(type){
+ saveHistory();
+ const o={id:uid(),type,x:100+Math.random()*200,y:100+Math.random()*150,w:type==='coin'?30:type==='player'?38:100,h:type==='coin'?30:type==='player'?55:35,color:colors[type],text:'Texto',solid:['platform','block'].includes(type)};
+ if(type==='goal'){o.w=45;o.h=75}
+ if(type==='enemy'){o.w=40;o.h=40}
+ if(type==='text'){o.w=180;o.h=40}
+ scene().objects.push(o);selected=o.id;renderAll();
+}
+function renderAll(){drawEditor();renderObjects();renderInspector();renderScenes()}
+function drawEditor(){
+ ctx.clearRect(0,0,W,H);
+ ctx.fillStyle='#8ac7ef';ctx.fillRect(0,0,W,H);
+ ctx.fillStyle='rgba(255,255,255,.18)';
+ for(let x=0;x<W;x+=40)for(let y=0;y<H;y+=40)ctx.fillRect(x,y,1,1);
+ for(const o of scene().objects)drawObject(ctx,o);
+}
+function drawObject(c,o){
+ c.save();
+ if(o.type==='coin'){
+ c.fillStyle=o.color;c.beginPath();c.arc(o.x+o.w/2,o.y+o.h/2,o.w/2,0,Math.PI*2);c.fill();
+ c.strokeStyle='#fff2a8';c.lineWidth=4;c.stroke();
+ }else if(o.type==='text'){
+ c.fillStyle=o.color;c.font='bold 28px Arial';c.fillText(o.text||'Texto',o.x,o.y+28);
+ }else if(o.type==='player'){
+ c.fillStyle=o.color;c.fillRect(o.x+5,o.y+15,o.w-10,o.h-15);
+ c.fillStyle='#ffe0b2';c.beginPath();c.arc(o.x+o.w/2,o.y+10,11,0,Math.PI*2);c.fill();
+ c.fillStyle='#222';c.fillRect(o.x+o.w/2+3,o.y+7,3,3);
+ }else if(o.type==='enemy'){
+ c.fillStyle=o.color;c.fillRect(o.x,o.y,o.w,o.h);
+ c.fillStyle='white';c.fillRect(o.x+8,o.y+10,7,7);c.fillRect(o.x+25,o.y+10,7,7);
+ }else if(o.type==='goal'){
+ c.fillStyle='#65452c';c.fillRect(o.x,o.y,5,o.h);
+ c.fillStyle=o.color;c.beginPath();c.moveTo(o.x+5,o.y);c.lineTo(o.x+o.w,o.y+12);c.lineTo(o.x+5,o.y+27);c.fill();
+ }else{
+ c.fillStyle=o.color;c.fillRect(o.x,o.y,o.w,o.h);
+ }
+ if(selected===o.id){
+ c.strokeStyle='#ffec62';c.lineWidth=3;c.setLineDash([7,4]);
+ c.strokeRect(o.x-4,o.y-4,o.w+8,o.h+8);
+ }
+ c.restore();
+}
+function renderObjects(){
+ $('objects').innerHTML='';
+ scene().objects.forEach(o=>{
+ const d=document.createElement('div');d.className='obj'+(selected===o.id?' selected':'');
+ d.innerHTML=`<span>${icon(o.type)} ${o.type}</span><span>›</span>`;
+ d.onclick=()=>{selected=o.id;renderAll()};
+ $('objects').appendChild(d);
+ });
+}
+function icon(t){return {player:'🧍',platform:'🟫',coin:'🟡',enemy:'👾',goal:'🚩',block:'🟦',text:'🔤'}[t]||'◻️'}
+function renderInspector(){
+ const o=scene().objects.find(x=>x.id===selected);
+ if(!o){$('inspector').innerHTML='<p class="small">Selecciona un objeto.</p>';return}
+ $('inspector').innerHTML='';
+ const fields=[['X','x'],['Y','y'],['Ancho','w'],['Alto','h']];
+ fields.forEach(([label,key])=>{
+ const d=document.createElement('div');d.className='field';
+ d.innerHTML=`<label>${label}</label><input type="number" value="${o[key]}" step="1">`;
+ d.querySelector('input').onchange=e=>{saveHistory();o[key]=Number(e.target.value);renderAll()};
+ $('inspector').appendChild(d);
+ });
+ const color=document.createElement('div');color.className='field';
+ color.innerHTML='<label>Color</label><input type="color">';
+ color.querySelector('input').value=validColor(o.color)?o.color:'#ffffff';
+ color.querySelector('input').oninput=e=>{o.color=e.target.value;drawEditor()};
+ color.querySelector('input').onchange=()=>saveHistory();
+ $('inspector').appendChild(color);
+ if(o.type==='text'){
+ const d=document.createElement('div');d.className='field';d.innerHTML='<label>Contenido</label><input>';
+ d.querySelector('input').value=o.text;
+ d.querySelector('input').onchange=e=>{saveHistory();o.text=e.target.value;drawEditor()};
+ $('inspector').appendChild(d);
+ }
+ if(['platform','block'].includes(o.type)){
+ const d=document.createElement('div');d.className='field';
+ d.innerHTML=`<label><input type="checkbox" ${o.solid?'checked':''}> Colisión sólida</label>`;
+ d.querySelector('input').onchange=e=>{saveHistory();o.solid=e.target.checked};
+ $('inspector').appendChild(d);
+ }
+}
+function validColor(c){return /^#[0-9a-f]{6}$/i.test(c)}
+function renderScenes(){
+ $('sceneSelect').innerHTML='';
+ project.scenes.forEach((s,i)=>{const op=document.createElement('option');op.value=i;op.textContent=s.name;$('sceneSelect').appendChild(op)});
+ $('sceneSelect').value=project.current;
+}
+function changeScene(v){project.current=Number(v);selected=null;renderAll()}
+function newScene(){saveHistory();project.scenes.push({name:'Escena '+(project.scenes.length+1),objects:[]});project.current=project.scenes.length-1;selected=null;renderAll()}
+function deleteSelected(){if(!selected)return;saveHistory();scene().objects=scene().objects.filter(o=>o.id!==selected);selected=null;renderAll()}
+function canvasPos(e){
+ const r=editor.getBoundingClientRect();
+ return {x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height};
+}
+function hit(x,y){
+ return [...scene().objects].reverse().find(o=>x>=o.x&&x<=o.x+o.w&&y>=o.y&&y<=o.y+o.h);
+}
+editor.addEventListener('pointerdown',e=>{
+ const p=canvasPos(e),o=hit(p.x,p.y);
+ selected=o?o.id:null;
+ if(o){saveHistory();drag={id:o.id,dx:p.x-o.x,dy:p.y-o.y};editor.setPointerCapture(e.pointerId)}
+ renderAll();
+});
+editor.addEventListener('pointermove',e=>{
+ if(!drag)return;
+ const p=canvasPos(e),o=scene().objects.find(x=>x.id===drag.id);
+ if(!o)return;
+ o.x=Math.max(0,Math.min(W-o.w,p.x-drag.dx));
+ o.y=Math.max(0,Math.min(H-o.h,p.y-drag.dy));
+ drawEditor();renderObjects();
+});
+editor.addEventListener('pointerup',()=>drag=null);
+editor.addEventListener('pointercancel',()=>drag=null);
+
+function saveProject(){
+ try{
+ const all=JSON.parse(localStorage.getItem('mkaer_forge_projects')||'{}');
+ all[project.name]=project;
+ localStorage.setItem('mkaer_forge_projects',JSON.stringify(all));
+ toast('Proyecto guardado');
+ }catch(e){toast('No hay espacio para guardar el proyecto')}
+}
+function toast(t){$('gameTitle').textContent=t;setTimeout(()=>$('gameTitle').textContent=project.name,1800)}
+function openProjects(){
+ $('projects').style.display='flex';renderProjectList();
+}
+function closeProjects(){$('projects').style.display='none'}
+function renderProjectList(){
+ const all=JSON.parse(localStorage.getItem('mkaer_forge_projects')||'{}');
+ $('projectList').innerHTML='';
+ Object.keys(all).forEach(name=>{
+ const d=document.createElement('div');d.className='project';
+ const cb=document.createElement('input');cb.type='checkbox';cb.value=name;
+ const span=document.createElement('span');span.textContent=name;
+ const b=document.createElement('button');b.textContent='Abrir';
+ b.onclick=()=>{project=all[name];project.current=0;selected=null;history=[];closeProjects();renderAll()};
+ d.append(cb,span,b);$('projectList').appendChild(d);
+ });
+ if(!Object.keys(all).length)$('projectList').innerHTML='<p class="small">No hay proyectos guardados.</p>';
+}
+function createProject(){
+ const name=$('newName').value.trim()||'Proyecto nuevo';
+ project={name,scenes:[{name:'Escena 1',objects:[]}],current:0};selected=null;history=[];saveProject();closeProjects();renderAll();
+}
+function deleteProjects(){
+ const all=JSON.parse(localStorage.getItem('mkaer_forge_projects')||'{}');
+ document.querySelectorAll('#projectList input:checked').forEach(c=>delete all[c.value]);
+ localStorage.setItem('mkaer_forge_projects',JSON.stringify(all));renderProjectList();
+}
+function exportProject(){
+ const blob=new Blob([JSON.stringify(project,null,2)],{type:'application/json'});
+ download(blob,project.name+'.json');
+}
+function importProject(e){
+ const f=e.target.files[0];if(!f)return;
+ const r=new FileReader();
+ r.onload=()=>{try{project=JSON.parse(r.result);project.current=0;selected=null;history=[];renderAll();toast('Proyecto importado')}catch{alert('Archivo no válido')}};
+ r.readAsText(f);e.target.value='';
+}
+function download(blob,name){
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();URL.revokeObjectURL(a.href);
+}
+
+/* MOTOR DE JUEGO */
+function playGame(){
+ const objects=scene().objects;
+ if(!objects.some(o=>o.type==='player')){alert('Añade un jugador antes de ejecutar el juego.');return}
+ gameObjects=JSON.parse(JSON.stringify(objects));
+ const p=gameObjects.find(o=>o.type==='player');
+ player={x:p.x,y:p.y,vx:0,vy:0,onGround:false};
+ score=0;$('score').textContent='Monedas: 0';
+ $('gameTitle').textContent=project.name;
+ $('playOverlay').style.display='flex';
+ playing=true;
+ let last=0;
+ function frame(t){
+ if(!playing)return;
+ const dt=Math.min((t-last)/16.67||1,2);last=t;
+ updateGame(dt);drawGame();
+ gameLoop=requestAnimationFrame(frame);
+ }
+ gameLoop=requestAnimationFrame(frame);
+}
+function stopGame(){
+ playing=false;cancelAnimationFrame(gameLoop);$('playOverlay').style.display='none';keys={};touch={left:false,right:false,jump:false};
+}
+function overlap(a,b){
+ return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
+}
+function updateGame(dt){
+ const speed=4.3;
+ player.vx=(keys.ArrowRight||keys.d||touch.right?speed:0)-(keys.ArrowLeft||keys.a||touch.left?speed:0);
+ if((keys.ArrowUp||keys.w||keys[' ']||touch.jump)&&player.onGround){player.vy=-12;player.onGround=false}
+ player.vy+=0.58*dt;
+ player.x+=player.vx*dt;
+ player.x=Math.max(0,Math.min(W-player.w,player.x));
+ player.y+=player.vy*dt;
+ player.onGround=false;
+ for(const o of gameObjects){
+ if(!o.solid||!['platform','block'].includes(o.type))continue;
+ if(overlap(player,o)&&player.vy>=0&&player.y+player.h-player.vy*dt<=o.y+8){
+ player.y=o.y-player.h;player.vy=0;player.onGround=true;
+ }
+ }
+ if(player.y+player.h>=H){player.y=H-player.h;player.vy=0;player.onGround=true}
+ for(const o of gameObjects){
+ if(!overlap(player,o))continue;
+ if(o.type==='coin'){gameObjects=gameObjects.filter(x=>x.id!==o.id);score++;$('score').textContent='Monedas: '+score}
+ if(o.type==='enemy'){player.x=60;player.y=400;player.vx=0;player.vy=0}
+ if(o.type==='goal'){playing=false;cancelAnimationFrame(gameLoop);drawGame();setTimeout(()=>{alert('¡Nivel completado! Monedas: '+score);stopGame()},100)}
+ }
+ if(player.y>H+100){player.x=60;player.y=400;player.vy=0}
+}
+function drawGame(){
+ gctx.clearRect(0,0,W,H);gctx.fillStyle='#8ac7ef';gctx.fillRect(0,0,W,H);
+ for(const o of gameObjects)drawObject(gctx,o);
+ drawObject(gctx,{type:'player',...player,w:38,h:55,color:'#36d5a0'});
+}
+window.addEventListener('keydown',e=>{
+ if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();
+ keys[e.key]=true;
+});
+window.addEventListener('keyup',e=>keys[e.key]=false);
+function bindTouch(id,key){
+ const b=$(id);
+ const start=e=>{e.preventDefault();touch[key]=true};
+ const end=e=>{e.preventDefault();touch[key]=false};
+ b.addEventListener('pointerdown',start);
+ b.addEventListener('pointerup',end);
+ b.addEventListener('pointerleave',end);
+ b.addEventListener('pointercancel',end);
+}
+bindTouch('leftBtn','left');bindTouch('rightBtn','right');bindTouch('jumpBtn','jump');
+renderAll();
+</script>
+</body>
+</html>
